@@ -142,7 +142,7 @@ Separate scene segmentation, visual prompt generation and image generation as lo
 Scene count and granularity controls, model selection, structured output schema, chapter context limits, whether to combine segmentation and prompt generation into one request, and whether to expose both modes to users.
 
 ## Proposed technical design
-Keep the C# ASP.NET Core backend; incrementally introduce React and TypeScript with HTTP APIs. Use structured AI outputs for extraction and reference-aware image generation. Persist book, chapter, character, place, scene and generation metadata. Docker is a proposed deployment and learning step.
+Build on the React + TypeScript frontend and C# ASP.NET Core HTTP API foundation established in V0 (#15); expand it incrementally for Story Studio. Use structured AI outputs for extraction and reference-aware image generation. Persist book, chapter, character, place, scene and generation metadata. Docker is a proposed deployment and learning step.
 
 ## Acceptance criteria
 A complete supported book can be uploaded, analyzed, reviewed and explicitly generated into an ordered storyboard. Failures are visible and the user can retry without losing approved metadata.
