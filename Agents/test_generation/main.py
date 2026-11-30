@@ -2,16 +2,20 @@ from anthropic import Anthropic
 from shared.tools.file_tools import READ_FILE_TOOL, read_file
 from rich.console import Console
 from rich.markdown import Markdown
+from dotenv import load_dotenv
+import argparse
 
-def main():
-    client = Anthropic()
+def generate_tests_for_file(
+    file_path: str,
+    client: Anthropic,
+    console: Console
+):
 
     messages = [
         {
             "role": "user",
             "content": (
-                "Read Services/SceneSplitter/RuleSplitGenerator.cs "
-                "and suggest unit tests for it."
+                f"Read {file_path} and suggest unit tests for it."
             )
         }
     ]
@@ -37,7 +41,7 @@ def main():
             if block.name == "read_file":
                 path = block.input["path"]
 
-            if path != "Services/SceneSplitter/RuleSplitGenerator.cs":
+            if path != file_path:
                 raise ValueError("File is not allowed")
 
             console.print(f"[cyan]Tool requested:[/cyan] {block.name}")
@@ -75,6 +79,46 @@ def main():
     console.print(final_response.stop_reason)
     console.print(final_response.usage)
 
-if __name__ == "__main__":
+def generate_tests(
+    files: list[str],
+    client: Anthropic,
+    console: Console
+):
+    for file_path in files:
+        console.rule(f"Generating tests for {file_path}")
+
+        generate_tests_for_file(
+            file_path,
+            client,
+            console
+        )
+
+
+def parse_arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="AI Test Generation Agent"
+    )
+
+    parser.add_argument(
+        "--files",
+        nargs="+",
+        help="C# source files to generate tests for"
+    )
+
+    return parser.parse_args()
+
+def main():
+    load_dotenv()
+
+    client = Anthropic()
     console = Console()
+
+    args = parse_arguments()
+    files = args.files
+
+    console.print(f"Generating tests for {files}")
+    generate_tests(files, client, console)
+
+
+if __name__ == "__main__":
     main()
