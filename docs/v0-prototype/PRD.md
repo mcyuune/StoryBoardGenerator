@@ -31,18 +31,22 @@ Current prototype happy path; partial failure handling remains an open question.
 ## Technical baseline
 ASP.NET Core Razor Pages, C#, EF Core, SQLite, dependency injection, typed HttpClient and local image storage. Image generation currently runs sequentially within the create workflow and receives scene captions.
 
+## Frontend migration — V0 completion
+Move the existing short-story workflow to React + TypeScript backed by ASP.NET Core REST-style HTTP APIs ([#15](https://github.com/mcyuune/StoryBoardGenerator/issues/15)). Start with story listing, then migrate story creation, detail and illustration generation using the existing services and persistence. Establish baseline regression tests (#4) before significant changes; full AI test automation (#17) is not a prerequisite. Keep Razor Pages functional during migration and defer removal until parity is verified. Preserve existing data and images, and provide loading and error states (#5). Progressive image results (#6) remain a separate improvement.
+
 ## Proposed completion criteria
 - Clear README and safe public repository (after secret/history review).
 - Resolve dependency security warnings.
 - Automated tests for splitting and story creation with a fake image generator.
 - Document configuration and failure behavior.
-- Demonstrate a complete short-story workflow.
+- Demonstrate a complete short-story workflow through the React UI and ASP.NET Core APIs.
+- Existing stories and images remain accessible and regression tests pass.
 
 ## Out of scope
 Book ingestion, character extraction, character sheets, distributed processing and production cloud deployment.
 
 ## Learning goals
-DI and service lifetimes, async/await, HTTP, Options Pattern, EF Core and testing.
+DI and service lifetimes, async/await, ASP.NET Core request pipeline, REST API design, React and TypeScript fundamentals, Options Pattern, EF Core and testing.
 
 ## Open questions
 How should partial generation failures be represented? Which prototype improvements should be completed before V1?
