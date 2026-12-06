@@ -1,16 +1,12 @@
 from pathlib import Path
+from shared.repository.paths import resolve_path
+from shared.repository.file_validation import validate_read_access
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
 
-
-def read_file(path: str) -> str:
-    file_path = (REPO_ROOT / path).resolve()
-
-    if not file_path.is_relative_to(REPO_ROOT):
-        raise ValueError("Access outside repository is forbidden")
-
-    if file_path.suffix != ".cs":
-        raise ValueError("Only C# files are allowed")
+def read_file(path: str, allowed_files: set[str]) -> str:
+    
+    file_path = resolve_path(path)
+    validate_read_access(file_path, allowed_files)
 
     return file_path.read_text(encoding="utf-8")
 
