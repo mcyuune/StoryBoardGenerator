@@ -8,6 +8,35 @@ A developer-facing agent that generates xUnit tests for StoryBoardGenerator. Rel
 
 ![Proposed test generation workflow](workflow.svg)
 
+## Target Index and dependency analysis
+
+Related: [#20](https://github.com/mcyuune/StoryBoardGenerator/issues/20), [#21](https://github.com/mcyuune/StoryBoardGenerator/issues/21), and [#27](https://github.com/mcyuune/StoryBoardGenerator/issues/27).
+
+Separate context discovery from test generation. The initial MVP uses a manually maintained `targets.json` manifest (Target Index), mapping each target source file to the context files required for its tests. Example schema (paths illustrative):
+
+```json
+[
+  {
+    "source": "Services/ExampleService.cs",
+    "context": ["Models/Example.cs", "Services/IExampleService.cs"]
+  }
+]
+```
+
+The future Dependency Analysis Agent will produce the same contract using the approved Project Index and bounded repository discovery, optionally assisted by deterministic code analysis. The Project Index describes available repository files; the Target Index selects relevant context for each test target. The manifest may later be passed in memory instead of persisted as JSON.
+
+```mermaid
+flowchart TD
+    Manual["Manual target configuration (MVP #20)"] --> Manifest["Target Index: source + context paths"]
+    Index["Approved Project Index (#27)"] --> Analysis["Dependency Analysis Agent (future #21)"]
+    Analysis --> Manifest
+    Manifest --> Prep["Validate paths and read relevant files together"]
+    Prep --> Generate["Test Generator + Testing Skill"]
+    Generate --> Tests["New xUnit test files"]
+```
+
+Each target receives independent model context. Test generation does not repeat recursive dependency discovery by default; it consumes prepared source and dependency contents together. Valid analysis mappings may be reused across runs when relevant source/dependencies and authorization remain unchanged. File content caching is separate from mapping reuse. This design aims to reduce repeated discovery calls, latency and cost; first-run token savings are not guaranteed and should be measured. Completing the analysis agent or advanced caching is not a prerequisite for #20.
+
 ## Proposed provider-independent architecture
 
 Related: [#18](https://github.com/mcyuune/StoryBoardGenerator/issues/18). This is a future design, not an implemented capability.
@@ -47,10 +76,11 @@ Implement this abstraction after the initial Claude-based MVP, validating it wit
 
 ## Delivery plan
 
-1. Build a local Python agent using Claude tool calling, starting with an existing test project and one source class.
-2. Add bounded repair attempts using build and test feedback.
-3. Support missing test-project setup.
-4. Integrate with GitHub Actions and reviewable pull requests.
+1. Complete local executable test generation with Claude and explicit Target Index context, starting with an existing test project and one source class.
+2. Add automated dependency analysis using a bounded agent loop and the shared Project Index.
+3. Add bounded repair attempts using build and test feedback.
+4. Support missing test-project setup.
+5. Integrate with GitHub Actions and reviewable pull requests.
 
 ## Guardrails
 
