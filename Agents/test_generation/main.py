@@ -58,6 +58,18 @@ def find_uncommitted_tests(targets: list[dict]) -> list[str]:
         for change in list_uncommitted_changes(get_generated_directory(project))
     ]
 
+def stop_if_uncommitted_tests(targets: list[dict], console: Console) -> None:
+    uncommitted = find_uncommitted_tests(targets)
+
+    if not uncommitted:
+        return
+
+    console.print("Warning: generated tests have uncommitted changes:", style="yellow")
+    for change in uncommitted:
+        console.print(change, markup=False)
+    console.print("Commit or discard them, then run again.")
+    sys.exit(1)
+
 def main():
     load_dotenv()
 
@@ -65,18 +77,12 @@ def main():
     targets = load_targets()
 
     # Checked before any API call, so a blocked run costs nothing
-    uncommitted = find_uncommitted_tests(targets)
-    if uncommitted:
-        console.print("Warning: generated tests have uncommitted changes:", style="yellow")
-        for change in uncommitted:
-            console.print(change, markup=False)
-        console.print("Commit or discard them, then run again.")
-        sys.exit(1)
+    stop_if_uncommitted_tests(targets, console)
 
     client = Anthropic()
     allowed_files = set(build_project_index())
 
-    generate_tests(targets, allowed_files, client, console);
+    generate_tests(targets, allowed_files, client, console)
 
 if __name__ == "__main__":
     main()
