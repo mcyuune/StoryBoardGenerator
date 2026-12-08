@@ -49,6 +49,10 @@ def create_test_file(
 
     test_path = generated_directory / f"{Path(file).stem}Tests.cs"
 
+    # Writing to a symlink would overwrite the file it points to
+    if test_path.is_symlink():
+        raise ValueError("Test file must not be a symlink")
+
     with test_path.open("w", encoding="utf-8") as output:
         output.write(GENERATED_HEADER + content)
 

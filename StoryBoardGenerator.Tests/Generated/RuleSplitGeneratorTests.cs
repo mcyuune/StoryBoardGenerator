@@ -3,10 +3,9 @@
 // </auto-generated>
 #nullable enable
 
-using System.Linq;
+using Xunit;
 using StoryBoardGenerator.Models;
 using StoryBoardGenerator.Services;
-using Xunit;
 
 namespace StoryBoardGenerator.Tests;
 
@@ -14,125 +13,133 @@ public class RuleSplitGeneratorTests
 {
     private readonly RuleSplitGenerator _sut = new();
 
+    private static string[] Captions(IReadOnlyList<Scene> scenes) => scenes.Select(s => s.Caption).ToArray();
+
     [Fact]
-    public void Split_ParagraphsSeparatedByBlankLines_ReturnsOneSceneEach()
+    public void Split_BlankLineSeparatedParagraphs_ReturnsOneSceneEachNumberedFromOne()
     {
-        IReadOnlyList<Scene> scenes = _sut.Split("First paragraph.\n\nSecond paragraph.");
-        Assert.Equal(2, scenes.Count);
-        Assert.Equal(1, scenes[0].Sequence);
-        Assert.Equal("First paragraph.", scenes[0].Caption);
-        Assert.Equal(2, scenes[1].Sequence);
-        Assert.Equal("Second paragraph.", scenes[1].Caption);
+        var result = _sut.Split("First paragraph.\n\nSecond paragraph.");
+
+        Assert.Equal(new[] { "First paragraph.", "Second paragraph." }, Captions(result));
+        Assert.Equal(new[] { 1, 2 }, result.Select(s => s.Sequence).ToArray());
     }
 
     [Fact]
     public void Split_CrLfBlankLines_SplitsParagraphs()
     {
-        var captions = _sut.Split("Alpha\r\n\r\nBeta").Select(s => s.Caption).ToList();
-        Assert.Equal(new[] { "Alpha", "Beta" }, captions);
+        var result = _sut.Split("Alpha para.\r\n\r\nBeta para.");
+
+        Assert.Equal(new[] { "Alpha para.", "Beta para." }, Captions(result));
     }
 
     [Fact]
-    public void Split_RepeatedBlankLines_IgnoresEmptyParagraphs()
+    public void Split_ParagraphsWithSurroundingWhitespace_TrimsCaptions()
     {
-        var captions = _sut.Split("A\n\n\n\nB").Select(s => s.Caption).ToList();
-        Assert.Equal(new[] { "A", "B" }, captions);
+        var result = _sut.Split("  First  \n\n\tSecond\t  ");
+
+        Assert.Equal(new[] { "First", "Second" }, Captions(result));
     }
 
     [Fact]
-    public void Split_ParagraphsWithSurroundingWhitespace_AreTrimmed()
+    public void Split_WhitespaceOnlyParagraphs_AreDropped()
     {
-        var captions = _sut.Split("  Alpha  \n\n\t Beta \t").Select(s => s.Caption).ToList();
-        Assert.Equal(new[] { "Alpha", "Beta" }, captions);
+        var result = _sut.Split("Alpha\n\n   \n\nBeta");
+
+        Assert.Equal(new[] { "Alpha", "Beta" }, Captions(result));
+    }
+
+    [Theory]
+    [InlineData(7, 7)]
+    [InlineData(8, 8)]
+    [InlineData(9, 8)]
+    [InlineData(12, 8)]
+    public void Split_ManyParagraphs_CapsAtEightScenes(int paragraphCount, int expectedCount)
+    {
+        var text = string.Join("\n\n", Enumerable.Range(1, paragraphCount).Select(i => $"Paragraph {i}."));
+
+        var result = _sut.Split(text);
+
+        Assert.Equal(expectedCount, result.Count);
+        Assert.Equal(Enumerable.Range(1, expectedCount).ToArray(), result.Select(s => s.Sequence).ToArray());
+        Assert.Equal($"Paragraph {expectedCount}.", result[expectedCount - 1].Caption);
     }
 
     [Fact]
-    public void Split_MultipleParagraphsWithSentences_DoesNotSplitSentences()
+    public void Split_SingleParagraphWithSentences_SplitsOnTerminatorsAndStripsThem()
     {
-        var captions = _sut.Split("One. Two.\n\nThree.").Select(s => s.Caption).ToList();
-        Assert.Equal(new[] { "One. Two.", "Three." }, captions);
+        var result = _sut.Split("Alpha bravo charlie! Delta echo foxtrot? Golf hotel india.");
+
+        Assert.Equal(new[] { "Alpha bravo charlie", "Delta echo foxtrot", "Golf hotel india" }, Captions(result));
     }
 
     [Fact]
-    public void Split_MoreThanEightParagraphs_CapsAtEightScenes()
+    public void Split_SingleParagraphShortSentences_AreDropped()
     {
-        var text = string.Join("\n\n", Enumerable.Range(1, 10).Select(i => $"P{i}"));
-        var scenes = _sut.Split(text);
-        Assert.Equal(8, scenes.Count);
-        Assert.Equal("P8", scenes[7].Caption);
-        Assert.Equal(8, scenes[7].Sequence);
+        var result = _sut.Split("Yes. This sentence is long enough. No.");
+
+        Assert.Equal(new[] { "This sentence is long enough" }, Captions(result));
     }
 
     [Fact]
-    public void Split_SingleParagraphWithSentences_SplitsOnTerminators()
+    public void Split_SentenceLengthBoundary_KeepsOnlyLongerThanTwelveChars()
     {
-        var scenes = _sut.Split("Short. The hero walks into the dark forest! Then the storm begins?");
-        Assert.Equal(2, scenes.Count);
-        Assert.Equal("The hero walks into the dark forest", scenes[0].Caption);
-        Assert.Equal(1, scenes[0].Sequence);
-        Assert.Equal("Then the storm begins", scenes[1].Caption);
-        Assert.Equal(2, scenes[1].Sequence);
+        var result = _sut.Split("123456789012. 1234567890123.");
+
+        Assert.Equal(new[] { "1234567890123" }, Captions(result));
     }
 
     [Fact]
-    public void Split_SentenceOfExactly12Characters_IsExcludedAndFallsBackToFullText()
+    public void Split_SingleParagraphManySentences_CapsAtEightScenes()
     {
-        var scenes = _sut.Split("abcdefghijkl. Hi.");
-        Assert.Single(scenes);
-        Assert.Equal("abcdefghijkl. Hi.", scenes[0].Caption);
+        var text = string.Concat(Enumerable.Range(1, 10).Select(i => $"This is sentence number {i}. "));
+
+        var result = _sut.Split(text);
+
+        Assert.Equal(Enumerable.Range(1, 8).Select(i => $"This is sentence number {i}").ToArray(), Captions(result));
+        Assert.Equal(Enumerable.Range(1, 8).ToArray(), result.Select(s => s.Sequence).ToArray());
     }
 
     [Fact]
-    public void Split_SentenceOf13Characters_IsIncluded()
+    public void Split_SingleShortSentence_FallsBackToTrimmedText()
     {
-        var scenes = _sut.Split("abcdefghijklm. Hi.");
-        Assert.Single(scenes);
-        Assert.Equal("abcdefghijklm", scenes[0].Caption);
+        var result = _sut.Split("  Hi.  ");
+
+        Assert.Equal(new[] { "Hi." }, Captions(result));
     }
 
     [Fact]
-    public void Split_SingleLineWithoutPunctuation_ReturnsWholeTextAsOneScene()
+    public void Split_SingleParagraphAllSentencesTooShort_FallsBackToTrimmedOriginalWithPunctuation()
     {
-        var scenes = _sut.Split("A plain line without any punctuation");
-        Assert.Single(scenes);
-        Assert.Equal("A plain line without any punctuation", scenes[0].Caption);
+        var result = _sut.Split("  Wait... really?  ");
+
+        Assert.Equal(new[] { "Wait... really?" }, Captions(result));
     }
 
     [Fact]
-    public void Split_ShortSingleSentence_FallsBackToTrimmedText()
+    public void Split_SingleParagraphWithoutTerminators_ReturnsWholeTextAsOneScene()
     {
-        var scenes = _sut.Split("  Hi!  ");
-        Assert.Single(scenes);
-        Assert.Equal("Hi!", scenes[0].Caption);
-    }
+        var result = _sut.Split("  A plain line without any punctuation  ");
 
-    [Fact]
-    public void Split_MoreThanEightSentences_CapsAtEightScenes()
-    {
-        var text = string.Join(" ", Enumerable.Range(1, 10).Select(i => $"Sentence number {i} is long."));
-        var scenes = _sut.Split(text);
-        Assert.Equal(8, scenes.Count);
-        Assert.Equal("Sentence number 1 is long", scenes[0].Caption);
-        Assert.Equal("Sentence number 8 is long", scenes[7].Caption);
-        Assert.Equal(8, scenes[7].Sequence);
+        Assert.Equal(new[] { "A plain line without any punctuation" }, Captions(result));
     }
 
     [Theory]
     [InlineData("")]
-    [InlineData("   ")]
-    public void Split_EmptyOrWhitespaceInput_ReturnsSingleEmptyScene(string text)
+    [InlineData("   \r\n ")]
+    public void Split_EmptyOrWhitespaceText_ReturnsSingleSceneWithEmptyCaption(string text)
     {
-        var scenes = _sut.Split(text);
-        Assert.Single(scenes);
-        Assert.Equal(string.Empty, scenes[0].Caption);
-        Assert.Equal(1, scenes[0].Sequence);
+        var result = _sut.Split(text);
+
+        var scene = Assert.Single(result);
+        Assert.Equal(1, scene.Sequence);
+        Assert.Equal(string.Empty, scene.Caption);
     }
 }
 
 
-// Covered: blank-line splitting (LF and CRLF), repeated blank lines, trimming, sentence splitting for single paragraphs, the 12/13 character sentence boundary, fallback to trimmed full text, the 8-scene cap for paragraphs and sentences, and empty or whitespace input.
-// Not tested: Scene Id, StoryId, Story and ImagePath defaults, the ISceneSplitter interface, and Program.cs wiring.
-// Possible issue: empty or whitespace input returns one scene with an empty caption rather than no scenes.
-// Possible issue: sentence splitting only runs when there is exactly one paragraph, and it drops the terminating punctuation from captions.
-// Possible issue: a single newline is not treated as a separator, and abbreviations such as 'e.g.' or decimals are split on their dots.
-// Possible issue: the Where(p => p.Length > 0) filter is redundant because empty entries are already removed.
+// Covered: blank-line and CRLF splitting, trimming, whitespace-only paragraph removal, the 8-scene cap, sentence splitting, the 12/13-character boundary, the short-sentence fallback, and empty or whitespace input.
+// Not covered: Program.cs wiring and ISceneSplitter registration, and Scene default properties (not meaningful for this class).
+// Possible issue: empty or whitespace input returns one scene with an empty caption instead of no scenes, which may be unintended.
+// Sentence mode strips punctuation and drops sentences of 12 characters or fewer, but the fallback keeps the original punctuation, so caption format varies.
+// A single paragraph with a mix of short and long sentences silently loses the short parts.
+// Paragraph mode keeps punctuation in captions, and single newlines inside a paragraph are kept as-is.
