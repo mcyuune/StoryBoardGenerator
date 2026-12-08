@@ -1,7 +1,14 @@
+from pathlib import Path
+
 from shared.tools.file_tools import read_file
 
 MODEL = "claude-haiku-5-5"
-MAX_TOKENS = 10000
+MAX_TOKENS = 20000
+SKILL_PATH = Path(__file__).parent / "skill.md"
+
+
+def load_skill() -> str:
+    return SKILL_PATH.read_text(encoding="utf-8")
 
 
 def build_output_config() -> dict:
@@ -30,6 +37,7 @@ def build_request(context: str) -> dict:
     return {
         "model": MODEL,
         "max_tokens": MAX_TOKENS,
+        "system": load_skill(),
         "messages": [
             {
                 "role": "user",
