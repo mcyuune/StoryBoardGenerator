@@ -8,6 +8,12 @@ A developer-facing agent that generates xUnit tests for StoryBoardGenerator. Rel
 
 ![Proposed test generation workflow](workflow.svg)
 
+## Output
+
+The agent writes only to `StoryBoardGenerator.Tests/Generated/`, one `<Class>Tests.cs` file per target, and overwrites existing files on each run. Each file starts with an auto-generated header; keep handwritten tests outside this folder.
+
+Before calling the API, the agent checks the folder with `git status`. If it has uncommitted changes, including untracked files, the agent lists them and exits with code 1. Review and commit (or discard) the generated tests before running it again. The agent does not commit or open pull requests.
+
 ## Target Index and dependency analysis
 
 Related: [#20](https://github.com/mcyuune/StoryBoardGenerator/issues/20), [#21](https://github.com/mcyuune/StoryBoardGenerator/issues/21), and [#27](https://github.com/mcyuune/StoryBoardGenerator/issues/27).

@@ -36,8 +36,10 @@ Test generation agent (from `Agents/`):
 
 ```bash
 pip install -r test_generation/requirements.txt
-python -m test_generation.main --files ../Services/StoryBoardService.cs   # needs ANTHROPIC_API_KEY in .env
+python -m test_generation.main   # targets come from test_generation/targets.json; needs ANTHROPIC_API_KEY in .env
 ```
+
+The agent writes only to `StoryBoardGenerator.Tests/Generated/` and overwrites files there. Do not edit those files by hand. It stops if that folder has uncommitted changes.
 
 ## Rules
 
