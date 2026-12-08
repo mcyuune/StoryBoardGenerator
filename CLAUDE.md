@@ -21,7 +21,7 @@ Agents/                    Python test generation agent (separate from the .NET 
 docs/                      PRDs per version (v0, v1, v2) and agent docs
 ```
 
-Known issue: `StoryBoardGenerator.Tests/` sits inside the app project folder, so the app build also picks up the test sources. Planned fix: move to `src/` + `tests/` with a `.sln`.
+Known issue: `StoryBoardGenerator.Tests/` sits inside the app project folder. `DefaultItemExcludes` in `StoryBoardGenerator.csproj` keeps the test sources out of the app build. Planned fix: move to `src/` + `tests/` with a `.sln`.
 
 ## Commands
 

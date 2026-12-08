@@ -1,4 +1,3 @@
-from pathlib import Path
 from shared.repository.paths import resolve_path
 from shared.repository.file_validation import validate_read_access
 

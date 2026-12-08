@@ -1,4 +1,3 @@
-from pathlib import Path
 from shared.repository.paths import REPO_ROOT
 
 EXCLUDED_DIRS = {
