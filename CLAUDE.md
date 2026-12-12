@@ -43,7 +43,8 @@ python -m test_generation.main --files ../Services/StoryBoardService.cs   # need
 
 - Work on a branch and open a pull request. Never commit directly to `main`.
 - Keep changes small: one issue per branch.
-- Before writing code, state the plan in a few lines. After the change, explain what changed and why, so the owner can review and explain it in an interview.
+- When a task involves a design choice (library, data model, project structure, public API names, new dependencies), present 2-3 options with tradeoffs and wait for the owner's decision. Do not pick one yourself.
+- Before writing code, state the plan in a few lines and wait for approval. After the change, explain what changed and why, so the owner can review and explain it in an interview.
 - Prefer the existing patterns: interfaces for replaceable services, constructor injection, async with `CancellationToken`.
 - Do not call real image or LLM APIs in unit tests; use `PlaceholderImageGenerator` or fakes.
 - Never commit secrets, API keys, `wwwroot/uploads/` or the SQLite database file.
