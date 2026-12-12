@@ -53,4 +53,15 @@ The SQLite database is created automatically on startup. Generated images are sa
 
 ## Roadmap
 
-Planned improvements include chapter-based story editing, story-level illustration styles, and a React + TypeScript frontend. See the repository's GitHub Issues for ongoing work.
+Planned order of work:
+
+1. **Test generation agent** — finish a small MVP and freeze it; move to a `src/` + `tests/` solution layout.
+2. **REST API** — expose the existing services over ASP.NET Core HTTP endpoints ([#15](https://github.com/mcyuune/StoryBoardGenerator/issues/15)).
+3. **Background illustration generation** — queue scene jobs (`System.Threading.Channels`) with per-scene status and retry, so the user no longer waits for every image.
+4. **React + TypeScript frontend** — migrate the existing pages; Razor Pages stay until parity.
+5. **LLM visual prompts** — generate a structured visual prompt for each scene.
+6. **Load Project** — upload a full book or a single chapter, with automatic chapter splitting.
+7. **Characters** — AI character extraction, character sheets, and reference-based consistency across scenes.
+8. **Later** — AI Art Director style studio, RabbitMQ and Docker, cloud deployment.
+
+See [`docs/`](docs/) for product requirements per version and the repository's GitHub Issues for ongoing work.
