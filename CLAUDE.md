@@ -1,0 +1,55 @@
+# CLAUDE.md
+
+Guidance for AI coding agents working in this repository.
+
+## Project
+
+StoryBoardGenerator turns stories into illustrated storyboards. ASP.NET Core (.NET 10) Razor Pages app, EF Core + SQLite, OpenAI Images API. This is a learning project: the owner must understand and be able to explain every change.
+
+## Layout
+
+```
+Program.cs                 DI registration, DB creation, request pipeline
+Services/StoryBoardService.cs   Orchestration: split -> generate images -> save
+Services/SceneSplitter/    ISceneSplitter + RuleSplitGenerator (rule-based)
+Services/ImageGenerator/   IImageGenerator + OpenAiImageGenerator / PlaceholderImageGenerator
+Models/                    Story, Scene (one-to-many)
+Data/AppDbContext.cs       EF Core model configuration
+Pages/                     Razor Pages: Index (create), Stories/Details, Gallery
+StoryBoardGenerator.Tests/ xUnit tests (currently nested inside the app folder - see below)
+Agents/                    Python test generation agent (separate from the .NET app)
+docs/                      PRDs per version (v0, v1, v2) and agent docs
+```
+
+Known issue: `StoryBoardGenerator.Tests/` sits inside the app project folder, so the app build also picks up the test sources. Planned fix: move to `src/` + `tests/` with a `.sln`.
+
+## Commands
+
+```bash
+dotnet build
+dotnet run                                   # http://localhost:5088
+dotnet test StoryBoardGenerator.Tests        # run unit tests
+dotnet user-secrets set "OpenAI:ApiKey" "..." # local API key, never commit it
+```
+
+Test generation agent (from `Agents/`):
+
+```bash
+pip install -r test_generation/requirements.txt
+python -m test_generation.main --files ../Services/StoryBoardService.cs   # needs ANTHROPIC_API_KEY in .env
+```
+
+## Rules
+
+- Work on a branch and open a pull request. Never commit directly to `main`.
+- Keep changes small: one issue per branch.
+- Before writing code, state the plan in a few lines. After the change, explain what changed and why, so the owner can review and explain it in an interview.
+- Prefer the existing patterns: interfaces for replaceable services, constructor injection, async with `CancellationToken`.
+- Do not call real image or LLM APIs in unit tests; use `PlaceholderImageGenerator` or fakes.
+- Never commit secrets, API keys, `wwwroot/uploads/` or the SQLite database file.
+- Keep Razor Pages working until the React frontend reaches parity (#15).
+- Update `docs/` when behaviour or plans change.
+
+## Roadmap
+
+See the Roadmap section in `README.md` and the GitHub Issues.
