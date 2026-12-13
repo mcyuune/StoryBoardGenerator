@@ -1,0 +1,17 @@
+[
+    {
+        "project": "StoryBoardGenerator",
+        "source": "Services/SceneSplitter/RuleSplitGenerator.cs",
+        "context": [
+            "Models/Scene.cs",
+            "Services/SceneSplitter/ISceneSplitter.cs"
+        ]
+    },
+    {
+        "project": "StoryBoardGenerator",
+        "source": "Services/ImageGenerator/PlaceholderImageGenerator.cs",
+        "context": [
+            "Services/ImageGenerator/IImageGenerator.cs"
+        ]
+    }
+]

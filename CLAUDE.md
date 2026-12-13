@@ -21,7 +21,7 @@ Agents/                    Python test generation agent (separate from the .NET 
 docs/                      PRDs per version (v0, v1, v2) and agent docs
 ```
 
-Known issue: `StoryBoardGenerator.Tests/` sits inside the app project folder, so the app build also picks up the test sources. Planned fix: move to `src/` + `tests/` with a `.sln`.
+Known issue: `StoryBoardGenerator.Tests/` sits inside the app project folder. `DefaultItemExcludes` in `StoryBoardGenerator.csproj` keeps the test sources out of the app build. Planned fix: move to `src/` + `tests/` with a `.sln`.
 
 ## Commands
 
@@ -36,8 +36,10 @@ Test generation agent (from `Agents/`):
 
 ```bash
 pip install -r test_generation/requirements.txt
-python -m test_generation.main --files ../Services/StoryBoardService.cs   # needs ANTHROPIC_API_KEY in .env
+python -m test_generation.main   # targets come from test_generation/targets.json; needs ANTHROPIC_API_KEY in .env
 ```
+
+The agent writes only to `StoryBoardGenerator.Tests/Generated/` and overwrites files there. Do not edit those files by hand. It stops if that folder has uncommitted changes.
 
 ## Rules
 

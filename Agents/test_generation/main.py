@@ -1,124 +1,88 @@
 from anthropic import Anthropic
-from shared.tools.file_tools import READ_FILE_TOOL, read_file
 from rich.console import Console
-from rich.markdown import Markdown
 from dotenv import load_dotenv
-import argparse
+import json
+import sys
+from pathlib import Path
+from anthropic.types import Message
+
+from shared.repository.git_status import list_uncommitted_changes
+from shared.repository.project_index import build_project_index
+from test_generation.request_builder import prepare_context, build_request
+from test_generation.response_formatter import format_response
+from test_generation.test_file_writer import create_test_file, get_generated_directory
 
 def generate_tests_for_file(
-    file_path: str,
+    context: str,
     client: Anthropic,
     console: Console
-):
+) -> Message:
+    request = build_request(context)
+    response = client.messages.create(**request)
 
-    messages = [
-        {
-            "role": "user",
-            "content": (
-                f"Read {file_path} and suggest unit tests for it."
-            )
-        }
-    ]
+    console.print(response.stop_reason)
+    console.print(response.usage)
 
-    response = client.messages.create(
-    model="claude-haiku-5-5",
-    max_tokens=500,
-    tools=[READ_FILE_TOOL],
-    messages=messages
-    )
-
-    messages.append({
-        "role": "assistant",
-        "content": response.content
-    })
-
-    tool_results = []
-
-    # Execute the requested tool
-    for block in response.content:
-        if block.type == "tool_use":
-
-            if block.name == "read_file":
-                path = block.input["path"]
-
-            if path != file_path:
-                raise ValueError("File is not allowed")
-
-            console.print(f"[cyan]Tool requested:[/cyan] {block.name}")
-            console.print(f"[yellow]Reading file:[/yellow] {path}")
-
-            result = read_file(path)
-
-            tool_results.append({
-                "type": "tool_result",
-                "tool_use_id": block.id,
-                "content": result
-            })
-
-    if not tool_results:
-        console.print("[red]No tools were executed[/red]")
-        return
-
-    messages.append({
-        "role": "user",
-        "content": tool_results
-    })
-
-    final_response = client.messages.create(
-        model="claude-haiku-5-5",
-        max_tokens=4000,
-        tools=[READ_FILE_TOOL],
-        tool_choice={"type": "none"},
-        messages=messages
-    )
-
-    for block in final_response.content:
-        if block.type == "text":
-            console.print(Markdown(block.text))
-
-    console.print(final_response.stop_reason)
-    console.print(final_response.usage)
-
-def generate_tests(
-    files: list[str],
-    client: Anthropic,
-    console: Console
-):
-    for file_path in files:
-        console.rule(f"Generating tests for {file_path}")
-
-        generate_tests_for_file(
-            file_path,
-            client,
-            console
+    if response.stop_reason != "end_turn":
+        raise ValueError(
+            f"Generation did not complete: {response.stop_reason}"
         )
 
+    return response
 
-def parse_arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="AI Test Generation Agent"
-    )
+def generate_tests(
+    targets: list[dict],
+    allowed_files: set[str],
+    client: Anthropic,
+    console: Console
+):
+    for target in targets:
+        context = prepare_context(target, allowed_files)
+        content = generate_tests_for_file(context, client, console);
+        formatted_content = format_response(content)
 
-    parser.add_argument(
-        "--files",
-        nargs="+",
-        help="C# source files to generate tests for"
-    )
+        create_test_file(target["project"], target["source"], formatted_content)
 
-    return parser.parse_args()
+def load_targets():
+    path = Path(__file__).parent / "targets.json"
+
+    with path.open(encoding="utf-8") as file:
+        return json.load(file)
+
+def find_uncommitted_tests(targets: list[dict]) -> list[str]:
+    projects = sorted({target["project"] for target in targets})
+
+    return [
+        change
+        for project in projects
+        for change in list_uncommitted_changes(get_generated_directory(project))
+    ]
+
+def stop_if_uncommitted_tests(targets: list[dict], console: Console) -> None:
+    uncommitted = find_uncommitted_tests(targets)
+
+    if not uncommitted:
+        return
+
+    console.print("Warning: generated tests have uncommitted changes:", style="yellow")
+    for change in uncommitted:
+        console.print(change, markup=False)
+    console.print("Commit or discard them, then run again.")
+    sys.exit(1)
 
 def main():
     load_dotenv()
 
-    client = Anthropic()
     console = Console()
+    targets = load_targets()
 
-    args = parse_arguments()
-    files = args.files
+    # Checked before any API call, so a blocked run costs nothing
+    stop_if_uncommitted_tests(targets, console)
 
-    console.print(f"Generating tests for {files}")
-    generate_tests(files, client, console)
+    client = Anthropic()
+    allowed_files = set(build_project_index())
 
+    generate_tests(targets, allowed_files, client, console)
 
 if __name__ == "__main__":
     main()
