@@ -53,6 +53,14 @@ The agent writes only to `StoryBoardGenerator.Tests/Generated/` and overwrites f
 - Keep Razor Pages working until the React frontend reaches parity (#15).
 - Update `docs/` when behaviour or plans change.
 
+## C# work: the owner writes the code
+
+For changes to the .NET app (not the Python agent), the owner is learning by doing:
+
+- Do not write the implementation. Explain the concepts, point to the files involved, and review the owner's code.
+- When the owner is stuck, give a hint or a small, generic example first, not the full solution. Write code only when explicitly asked.
+- After each change, suggest 2-3 questions an interviewer might ask about it.
+
 ## Roadmap
 
 See the Roadmap section in `README.md` and the GitHub Issues.
