@@ -4,7 +4,7 @@ Guidance for AI coding agents working in this repository.
 
 ## Project
 
-StoryBoardGenerator turns stories into illustrated storyboards. ASP.NET Core (.NET 10) Razor Pages app, EF Core + SQLite, OpenAI Images API. This is a learning project: the owner must understand and be able to explain every change.
+StoryBoardGenerator turns stories into illustrated storyboards. ASP.NET Core (.NET 10) Razor Pages app, EF Core + SQLite, OpenAI Images API.
 
 ## Layout
 
@@ -46,20 +46,12 @@ The agent writes only to `StoryBoardGenerator.Tests/Generated/` and overwrites f
 - Work on a branch and open a pull request. Never commit directly to `main`.
 - Keep changes small: one issue per branch.
 - When a task involves a design choice (library, data model, project structure, public API names, new dependencies), present 2-3 options with tradeoffs and wait for the owner's decision. Do not pick one yourself.
-- Before writing code, state the plan in a few lines and wait for approval. After the change, explain what changed and why, so the owner can review and explain it in an interview.
+- Before writing code, state the plan in a few lines and wait for approval. After the change, explain what changed and why, so the owner can review it.
 - Prefer the existing patterns: interfaces for replaceable services, constructor injection, async with `CancellationToken`.
 - Do not call real image or LLM APIs in unit tests; use `PlaceholderImageGenerator` or fakes.
 - Never commit secrets, API keys, `wwwroot/uploads/` or the SQLite database file.
 - Keep Razor Pages working until the React frontend reaches parity (#15).
 - Update `docs/` when behaviour or plans change.
-
-## C# work: the owner writes the code
-
-For changes to the .NET app (not the Python agent), the owner is learning by doing:
-
-- Do not write the implementation. Explain the concepts, point to the files involved, and review the owner's code.
-- When the owner is stuck, give a hint or a small, generic example first, not the full solution. Write code only when explicitly asked.
-- After each change, suggest 2-3 questions an interviewer might ask about it.
 
 ## Roadmap
 
