@@ -36,7 +36,7 @@ This is an evolving personal project, not a production-ready service.
 git clone https://github.com/mcyuune/StoryBoardGenerator.git
 cd StoryBoardGenerator
 dotnet restore
-dotnet user-secrets set "OpenAI:ApiKey" "YOUR_OPENAI_API_KEY"
+dotnet user-secrets set "ImageGeneration:OpenAI:ApiKey" "YOUR_OPENAI_API_KEY"
 dotnet run
 ```
 

@@ -29,7 +29,7 @@ Known issue: `StoryBoardGenerator.Tests/` sits inside the app project folder. `D
 dotnet build
 dotnet run                                   # http://localhost:5088
 dotnet test StoryBoardGenerator.Tests        # run unit tests
-dotnet user-secrets set "OpenAI:ApiKey" "..." # local API key, never commit it
+dotnet user-secrets set "ImageGeneration:OpenAI:ApiKey" "..." # local API key, never commit it
 ```
 
 Test generation agent (from `Agents/`):
