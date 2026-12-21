@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 
 namespace StoryBoardGenerator.Services.ImageGenerator;
 
@@ -11,16 +12,14 @@ namespace StoryBoardGenerator.Services.ImageGenerator;
 public class OpenAiImageGenerator : IImageGenerator
 {
     private readonly HttpClient _httpClient;
-    private readonly string _apiKey;
+    private readonly OpenAiImageGenerationOptions _options;
 
     public OpenAiImageGenerator(
         HttpClient httpClient, 
-        IConfiguration configuration)
+        IOptions<OpenAiImageGenerationOptions> options)
     {
         _httpClient = httpClient;
-        _apiKey = configuration["OpenAI:ApiKey"] 
-            ?? throw new InvalidOperationException(
-            "OpenAI API key is missing.");
+        _options = options.Value;
     }
     
     public async Task<byte[]> GenerateAsync(string prompt, CancellationToken cancellationToken = default)
@@ -28,15 +27,15 @@ public class OpenAiImageGenerator : IImageGenerator
         ArgumentException.ThrowIfNullOrWhiteSpace(prompt);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/images/generations");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey);
         request.Content = JsonContent.Create(new
         {
-            model = "gpt-image-2.5-flare",
-            prompt = prompt,
+            model = _options.Model,
+            prompt,
             n = 1,
-            size = "1024x1024",
-            quality = "low",
-            output_format = "png"
+            size = _options.Size,
+            quality = _options.Quality,
+            output_format = _options.OutputFormat
         });
 
         using var response = await _httpClient.SendAsync(request, cancellationToken);
