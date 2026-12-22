@@ -16,4 +16,4 @@ AI agents are used here to widen the options, not to make the decision.
 
 | Date | Topic | Decision |
 | --- | --- | --- |
-| 2026-12-27 | [V1 data model and chapter splitting](2026-12-27-v1-data-model.md) | Pending |
+| 2026-12-27 | [V1 part A: one chapter to storyboard](2026-12-27-v1-data-model.md) | Pending |

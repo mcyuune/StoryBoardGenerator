@@ -1,21 +1,43 @@
-# Design review: V1 data model and chapter splitting
+# Design review: V1 part A — one chapter to storyboard
 
 - **Date:** 2026-12-27
 - **Status:** Pending
-- **Related:** [V1 PRD](../v1-mvp/PRD.md), #3 (chapters), #36 (Load Project), #33 (REST API), #29 (AI scene segmentation)
+- **Related:** [V1 PRD, delivery phases](../v1-mvp/PRD.md), #3 (chapters), #36 (Load Project, first part), #33 (REST API), #29 (AI scene segmentation), #13 (illustrations for a chapter)
 
 ## 1. The question
 
-V0 has `Story` → `Scene`. V1 loads a full book or a single chapter and splits it into chapters, then scenes.
+**Product context.** StoryBoardGenerator creates a storyboard as an artistic translation of a book. It is an intermediate step between a book that exists only as text and a formal storyboard that will later become an animation.
 
-- What should the data model look like (`Story` → `Chapter` → `Scene`, or something else)?
-- How is a book split into chapters, and how does the user correct a wrong split?
-- What does each service take in, return, and do on failure?
-- Which REST endpoints does the first V1 step need?
+**Goal of this step (V1 part A).** A user creates a new story by uploading a chapter. The chapter is split into scenes, each scene is sent to the image generator, and the story, chapter, scenes and images are saved.
 
-**Constraints:** SQLite + EF Core; one chapter to storyboard first (Step 3), full book later (Step 6); Razor Pages keep working until React.
+**In scope**
+- Create a new story by uploading one chapter as a `.txt` file.
+- Split the chapter into ordered scenes.
+- Generate one image per scene.
+- Save the story, chapter and scenes in the database.
+- If the image for a scene fails, mark that scene as failed and still return the other scenes.
+- Read a story with its chapter, scenes and images.
 
-**Out of scope:** characters (#37), background queue (#34), React.
+**Out of scope for this step**
+- Adding more chapters to an existing story. This is planned, so the design should allow it.
+- Reviewing or editing scenes before generating images.
+- Characters, places, character sheets and art style (part B).
+- Queue, background processing, retries, whole-book upload and chapter splitting (part C).
+- New UI (part D).
+- File formats other than `.txt`.
+
+**Constraints**
+- REST API only. The Razor Pages keep working but get no new features.
+- ASP.NET Core (.NET 10), EF Core and SQLite.
+- Reuse the existing abstractions where they fit: `ISceneSplitter`, `IImageGenerator`.
+- Image generation may run inside the request in this step, because only one chapter is processed at a time. The queue comes in part C.
+
+**Open questions for the proposals**
+1. **Data model:** which entities and relations (`Story` → `Chapter` → `Scene`?), and how a scene's status (for example pending, done, failed) is stored.
+2. **What goes to the image generator:** the scene's raw text, or a clear visual description derived from it (for example by an LLM)? If derived, which service owns that step?
+3. **Images:** stored as files with a path in the database, or in the database itself?
+4. **Services:** what each one receives, returns, and does on failure.
+5. **REST endpoints:** which endpoints these user actions need, with request and response shapes.
 
 ## 2. Owner proposal
 
@@ -25,7 +47,7 @@ _Written before reading the agent proposals._
 
 _Paste output here._
 
-## 4. Agent proposal B: designed for the full V1 scope
+## 4. Agent proposal B: designed so later parts fit
 
 _Paste output here._
 
@@ -48,20 +70,21 @@ Run each proposal in a **separate** Claude Code session (or as separate teammate
 ### Proposal A
 
 ```text
-Read CLAUDE.md, docs/v1-mvp/PRD.md and the current models, services and
-Program.cs. Do not write or change any code.
+Read CLAUDE.md, the "Delivery phases" section of docs/v1-mvp/PRD.md,
+section 1 of docs/design-reviews/2026-12-27-v1-data-model.md, and the
+current models, services and Program.cs. Do not write or change any code.
+Do not read sections 2-7 of the design review file.
 
-Design question: the V1 data model (V0 has Story -> Scene; V1 adds chapters),
-how a book is split into chapters and how the user corrects a wrong split,
-service boundaries (input, output, failure for each), and the REST endpoints
-needed for the first V1 step: one chapter to storyboard, API only.
+Answer the open questions in section 1, staying inside its scope and
+constraints.
 
-Your angle: the SIMPLEST design that works for that first step. Prefer fewer
-entities, fewer services and fewer endpoints. Do not design for features that
-are out of scope (characters, queue, React).
+Your angle: the SIMPLEST design that works for part A. Prefer fewer
+entities, fewer services and fewer endpoints. Do not design for anything
+listed as out of scope.
 
 Answer with:
-1. The proposal (entities with key fields, services, endpoints)
+1. The proposal: entities with key fields, services (input, output,
+   failure), endpoints, and your answer to each open question
 2. 2-3 strengths and 2-3 weaknesses
 3. What you would change with more time
 4. The question you are least sure about
@@ -70,20 +93,21 @@ Answer with:
 ### Proposal B
 
 ```text
-Read CLAUDE.md, docs/v1-mvp/PRD.md and the current models, services and
-Program.cs. Do not write or change any code.
+Read CLAUDE.md, the "Delivery phases" section of docs/v1-mvp/PRD.md,
+section 1 of docs/design-reviews/2026-12-27-v1-data-model.md, and the
+current models, services and Program.cs. Do not write or change any code.
+Do not read sections 2-7 of the design review file.
 
-Design question: the V1 data model (V0 has Story -> Scene; V1 adds chapters),
-how a book is split into chapters and how the user corrects a wrong split,
-service boundaries (input, output, failure for each), and the REST endpoints
-needed for the first V1 step: one chapter to storyboard, API only.
+Answer the open questions in section 1 for part A.
 
-Your angle: design for the FULL V1 scope (whole books, background generation,
-character consistency later), while keeping the first step small. Point out
-which parts can be added later without migrations or breaking the API.
+Your angle: keep part A small, but design so the later parts fit without
+breaking the API or painful migrations: more chapters per story,
+characters and art style (part B), a queue and whole books (part C).
+Say explicitly which parts of your design exist only to prepare for later.
 
 Answer with:
-1. The proposal (entities with key fields, services, endpoints)
+1. The proposal: entities with key fields, services (input, output,
+   failure), endpoints, and your answer to each open question
 2. 2-3 strengths and 2-3 weaknesses
 3. What you would change with more time
 4. The question you are least sure about
