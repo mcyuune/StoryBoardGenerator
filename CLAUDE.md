@@ -17,8 +17,8 @@ Models/                    Story, Scene (one-to-many)
 Data/AppDbContext.cs       EF Core model configuration
 Pages/                     Razor Pages: Index (create), Stories/Details, Gallery
 StoryBoardGenerator.Tests/ xUnit tests (currently nested inside the app folder - see below)
-Agents/                    Python test generation agent (separate from the .NET app)
-docs/                      PRDs per version (v0, v1, v2) and agent docs
+tools/                     Python test generation pipeline (LLM workflow, separate from the .NET app)
+docs/                      PRDs per version (v0, v1, v2), test generation docs, design reviews
 ```
 
 Known issue: `StoryBoardGenerator.Tests/` sits inside the app project folder. `DefaultItemExcludes` in `StoryBoardGenerator.csproj` keeps the test sources out of the app build. Planned fix: move to `src/` + `tests/` with a `.sln`.
@@ -32,14 +32,14 @@ dotnet test StoryBoardGenerator.Tests        # run unit tests
 dotnet user-secrets set "ImageGeneration:OpenAI:ApiKey" "..." # local API key, never commit it
 ```
 
-Test generation agent (from `Agents/`):
+Test generation pipeline (from `tools/`):
 
 ```bash
 pip install -r test_generation/requirements.txt
 python -m test_generation.main   # targets come from test_generation/targets.json; needs ANTHROPIC_API_KEY in .env
 ```
 
-The agent writes only to `StoryBoardGenerator.Tests/Generated/` and overwrites files there. Do not edit those files by hand. It stops if that folder has uncommitted changes.
+The pipeline writes only to `StoryBoardGenerator.Tests/Generated/` and overwrites files there. Do not edit those files by hand. It stops if that folder has uncommitted changes.
 
 ## Rules
 
