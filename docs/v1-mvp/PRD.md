@@ -12,6 +12,19 @@ Understand a complete book before generating a visually coherent sketchbook-styl
 5. Generate ordered scene illustrations using story context, approved character references and style.
 6. Browse numbered panels with short captions in a paginated storyboard.
 
+## Delivery phases
+
+V1 is delivered in four parts. Each part ends with something that works end to end. Decided 2026-12-22.
+
+| Part | Scope | Interface | Out of scope for this part |
+| --- | --- | --- | --- |
+| **A. One chapter to storyboard** | Upload a single chapter (start with the simplest format, `.txt`, and add formats later); split it into ordered scenes; save chapter and scenes in the database; generate an image per scene. | REST API only | Whole books, characters, style, queue |
+| **B. Characters, places and art style** | Extract characters and places from the text; create character sheets; choose an art style for the book; use them when generating scenes. | REST API | Queue, whole books |
+| **C. Queue, async work and whole books** | A queue for chapters and scenes so work runs in the background without overloading the system; saved status, error handling and limited retries. Upload a whole book with automatic chapter splitting, which depends on the queue. | REST API | New UI |
+| **D. New UI** | Replace the Razor Pages with the new frontend. | React | |
+
+In part A, image generation still runs inside the request. This is acceptable because only one chapter is processed at a time; the queue in part C removes the wait.
+
 ## End-to-end workflow diagram
 
 ```mermaid
