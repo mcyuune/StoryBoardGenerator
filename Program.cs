@@ -8,12 +8,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorPages();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
-builder.Services.AddOptions<OpenAiImageGenerationOptions>()
-    .Bind(builder.Configuration.GetSection("ImageGeneration:OpenAi"))
-    .ValidateDataAnnotations()
-    .ValidateOnStart();
+builder.Services.AddOpenAiImageGeneration(builder.Configuration);
 builder.Services.AddSingleton<ISceneSplitter, RuleSplitGenerator>();
-builder.Services.AddHttpClient<IImageGenerator, OpenAiImageGenerator>();
 builder.Services.AddScoped<StoryBoardService>();
 
 var app = builder.Build();
