@@ -45,17 +45,17 @@ _Written before reading the agent proposals._
 id will be guides to have unique identifications 
 story model - holds id, title, chapters (list), creation date
 chapter model -> holds id, story id, title, text, scenes (list), creation date
-scene model -> holds id, chapter id, story id, caption, summarize, creation date, status (new, in process, done successfully, failed, failed with retries exceeded)
+scene model -> holds id, chapter id, story id, sequence id in chapter, caption, summarize, image path, creation date, status (new, in process, done successfully, failed, failed with retries exceeded)
 
-a story service wrapped with rest api -> create story(will upload one chapter) - failure will return failure code and delete from db
+a story service wrapped with rest api -> read story by guid, create story(will upload one chapter) - failure will return failure code and delete from db
 a scene splitter service not exposed to rest, gets a chapter and split it into different scenes. - failure will prevent the request from moving forward, no save to db here
 a scene text summarizer service that summarize the text to a meaningfull picture, not exposed to rest - failure will prevent the request from moving forwward, no save to db here
-a chapter service wrapped with rest api -> create chapter, delete chapter, remove chapter, swap chapters, generate image (for all scenes)
-a scene service wrapped with rest api -> split chapter into scenes, generate image for scene. if scene fails it will presented as status failed and still be saved in db
+a chapter service wrapped with rest api -> read chapter by guid, create chapter, delete chapter, remove chapter, swap chapters, generate image (for all scenes)
+a scene service wrapped with rest api -> read scene by guid, split chapter into scenes, generate image for scene. if scene fails it will presented as status failed and still be saved in db
 a image generator service - generate image, gets the scene text and settings and generate and return an image for each request. pictures are saved in storage and not in db for now,
-the scene will have a status, if a failure happens retry for 3 times, and update the status accordingly, make sure to add timeout, and report exception and log
+the scene will have a status, if a failure happens update the status accordingly, make sure to add timeout, and report exception and log
 
-the flow should contain of 3 actions -> load story (in main page), that create it in db with chapters
+the flow should contain of 2 actions -> load story (in main page), that create it in db with chapters
 in story page in specific chapter (first use will have only one chapters) -> click on generate scenes that split and generate picture
 
 next step:
