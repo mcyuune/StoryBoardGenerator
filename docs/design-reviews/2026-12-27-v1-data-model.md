@@ -42,6 +42,15 @@
 ## 2. Owner proposal
 
 _Written before reading the agent proposals._
+story model - holds id, title, chapters (list), creation date
+chapter model -> holds id, title, scenes (list), creation date
+scene model -> holds id, caption, summarize, creation date, status
+
+a story service wrapped with rest api -> create story(add or upload, splitting into chapters automatically) , add chapter(s), delete story
+a scene splitter service not exposed to rest, gets a chapter and split it into different scenes.
+a chapter service wrapped with rest api -> create chapter, delete chapter, remove chapter, sweep chapters, generate image (for all scenes)
+a scene service wrapped with rest api -> split chapter into scenes, generate image for scene, fix scene (not sure how to implement, if the scenes seems not valid)
+a image generator service - generate image, gets the scene text and settings and generate and return an image for each request
 
 ## 3. Agent proposal A: simplest design that works
 
