@@ -50,7 +50,6 @@ The agent writes only to `StoryBoardGenerator.Tests/Generated/` and overwrites f
 - Prefer the existing patterns: interfaces for replaceable services, constructor injection, async with `CancellationToken`.
 - Do not call real image or LLM APIs in unit tests; use `PlaceholderImageGenerator` or fakes.
 - Never commit secrets, API keys, `wwwroot/uploads/` or the SQLite database file.
-- Keep Razor Pages working until the React frontend reaches parity (#15).
 - Update `docs/` when behaviour or plans change.
 
 ## Roadmap
