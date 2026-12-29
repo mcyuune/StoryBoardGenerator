@@ -65,11 +65,230 @@ a scene service - , adding queue for generate image and status while generating 
 
 ## 3. Agent proposal A: simplest design that works
 
-_Paste output here._
+This full rewrite replaces my first proposal and is still based only on lines 1-40 of the review. I wrote no files.
+
+# Proposal: three entities, one service, two endpoints
+
+## 1. Entities
+
+`Story` 1→n `Chapter` 1→n `Scene`, with cascade delete.
+
+| Entity | Fields |
+|---|---|
+| `Story` | `Id`, `Title`, `CreatedAt`, `Chapters` |
+| `Chapter` | `Id`, `StoryId`, `SourceText`, `Scenes` |
+| `Scene` | `Id`, `ChapterId`, `Sequence`, `Text`, `Status` |
+
+- **`Text`:** the passage from the chapter. It is not called `Caption` because the PRD treats captions as something separate.
+- **`Status`:** an enum, `Pending`, `Done` or `Failed`, stored as a string.
+- **No image path:** the file is always `wwwroot/uploads/{sceneId}.png`, and it exists when the status is `Done`.
+- **Scene index:** unique on `(ChapterId, Sequence)`.
+- **No chapter number or title:** `Id` order is enough while chapters are only appended.
+
+`EnsureCreatedAsync` still creates the database. Delete the old `storyboard.db` and `wwwroot/uploads/` once.
+
+## 2. Services
+
+| Service | Input → output | On failure |
+|---|---|---|
+| `ISceneSplitter` (changed) | chapter text → ordered list of **strings** | Throws; nothing is saved, and the request returns 500 |
+| `IImageGenerator` (unchanged) | prompt → PNG bytes | Throws; `StoryService` handles it |
+| `StoryService.CreateAsync` (the only service class) | title, text → saved `Story` | See below |
+
+**Do the interfaces still fit?**
+- **`IImageGenerator`:** yes. It hides a paid external API and lets tests use a fake.
+- **`ISceneSplitter`:** yes, but it should return strings. Today it returns half-filled `Scene` entities. It stays synchronous until an AI splitter (#29) needs otherwise.
+
+**Splitter rule:** split on blank lines, or on line breaks if there are none. Then group neighbouring pieces into at most 8 scenes of similar length. No text is dropped, and 8 limits cost and waiting time. The generated splitter tests must be regenerated.
+
+**`CreateAsync` flow**
+1. Split the text, then save the story, chapter and all scenes as `Pending` in one save.
+2. For each scene in turn, generate the image, write the file, set `Done` and save.
+3. If generating or writing fails, log the error, set `Failed`, save and continue.
+
+An `HttpClient` timeout counts as `Failed`. If the client disconnects, stop and leave the remaining scenes `Pending`. Error details go only to the log.
+
+**Deleted:** all Razor Pages, their registration and `StoryBoardService`. Unhandled errors return ProblemDetails instead of the `/Error` page.
+
+## 3. REST endpoints
+
+Both are minimal APIs in one file and return DTOs, because the entities reference each other in cycles.
+
+**`POST /api/stories`** takes `multipart/form-data` with `title` and `file`. It returns `201 Created` with a `Location` header:
+
+```json
+{
+  "id": 12,
+  "title": "The Lighthouse",
+  "createdAt": "2026-12-29T10:00:00Z",
+  "chapters": [{
+    "id": 12,
+    "sourceText": "...",
+    "scenes": [
+      { "id": 81, "sequence": 1, "text": "...", "status": "done", "imageUrl": "/uploads/81.png" },
+      { "id": 82, "sequence": 2, "text": "...", "status": "failed", "imageUrl": null }
+    ]
+  }]
+}
+```
+
+- **400 (ProblemDetails):** missing or over-200-character title, a file that is not `.txt`, empty text, invalid UTF-8, or a file over 100 KB (a proposed limit).
+- **201 even if every image fails:** the story was created, and the scene statuses report the failures.
+- **Antiforgery:** opt this endpoint out, since there is no cookie login.
+
+**`GET /api/stories/{id}`** returns `200` with the same shape, or `404`. It queries `AppDbContext` directly, because a service method would only pass the call through.
+
+**Which request does what:** the single `POST` uploads, splits and generates. Scene review is out of scope, so the user has nothing to do between those steps. A separate "generate" call would also need rules for being called twice or never. The PRD's "no automatic full storyboard generation on upload" rule should return together with scene review.
+
+## 4. Answers to the open questions
+
+1. **Data model:** `Story` → `Chapter` → `Scene`, with a status enum on `Scene`.
+2. **Image input:** the scene's raw `Text`. There is no LLM step and no prompt column.
+3. **Images:** files on disk, named by scene ID and served as static files. No path is stored, and no image endpoint is needed.
+4. **Services:** one splitter, one image generator, and `StoryService` to coordinate them.
+5. **Endpoints:** one `POST` and one `GET`.
+
+## 5. Strengths and weaknesses
+
+**Strengths**
+- There is very little to build and explain: one service class, two endpoints, and no stored value that can be derived.
+- Finished images survive a later failure or disconnect, because each scene is saved separately.
+- More chapters can be added later without changing the tables or the response shape.
+
+**Weaknesses**
+- **Slow request with no recovery:** images run one after another. With the default 100-second timeout per image, 8 scenes could take over 13 minutes in the worst case. Fixing a failed scene means uploading again and paying for every image again.
+- **Stories can be hard to find:** without the Gallery or a list endpoint, a client that loses the `POST` response also loses the story ID. There is also no UI until part D.
+- **Weak image prompts:** a grouped passage can be long, cover several moments, or say "she" without describing her. The model's prompt length limit also needs checking.
+
+## 6. The decision I am least sure about
+
+**Sending raw text to the image generator.** The PRD explicitly wants to avoid "sending raw paragraphs directly to the image model". Part A could work technically and still produce poor storyboards.
+
+To test this cheaply, take 8 scenes from one real chapter. Generate each one from its raw text and again from a short handwritten visual description. If the descriptions are clearly better, add an LLM description step between splitting and generating in part A.
 
 ## 4. Agent proposal B: designed so later parts fit
 
-_Paste output here._
+This replaces my first proposal. As before, I wrote no files, and I haven't read past line 40 of the review.
+
+# Proposal: V1 designed fresh, small part A, stable seams
+
+**[Later]** marks what exists only to prepare for later parts.
+
+**Removed:** Razor Pages, `StoryBoardService`, the current models, the database and `uploads/`.
+
+**Kept:** `IImageGenerator` as it is, because prompt in and image bytes out still fits. `ISceneSplitter` keeps its name and purpose but gets a new signature.
+
+## 1. Entities
+
+| Entity | Key fields |
+| --- | --- |
+| **Story** | `Id`, `Title`, `CreatedAt`, `Chapters` |
+| **Chapter** | `Id`, `StoryId`, `Sequence`, `Title?`, `SourceText`, `Scenes`. Unique `(StoryId, Sequence)`. |
+| **Scene** | `Id`, `ChapterId`, `Sequence`, `SourceText`, `ImagePrompt?`, `Status`, `ImagePath?`, `Error?`. Unique `(ChapterId, Sequence)`. |
+
+- **`Status`** is an enum stored as a string: `Pending`, `Done`, `Failed`. Part C adds `Generating` without a schema change.
+- **Chapter progress** is counted from its scenes, not stored, so the two can't disagree.
+- **`Chapter.Sequence`** is always 1 in part A. **[Later]**
+- **EF migrations from the first commit. [Later]** Part A alone could use `EnsureCreated`, but that can't update an existing database when part B adds tables. This needs the `EntityFrameworkCore.Design` package.
+
+| Later need | Change |
+| --- | --- |
+| More chapters | New endpoint, no schema change |
+| Characters, places, style | New tables, plus a nullable style on Story |
+| Queue | New `Generating` value and an attempt count or job table |
+| Whole books | New import endpoint that creates many chapters |
+
+I would not add empty tables or unused columns for these now.
+
+## 2. Services
+
+| Service | Input → output | On failure |
+| --- | --- | --- |
+| `StoryService` | title, chapter title, text → Story with `Pending` scenes; also reads stories and chapters | Splits first, then saves everything in one `SaveChanges`. Any failure saves nothing. |
+| `ISceneSplitter.SplitAsync` | chapter text → ordered `SceneDraft(SourceText)` | Throws, so nothing is saved |
+| `IScenePromptBuilder` **[Later]** | Scene → prompt string | Throws, so that scene is marked `Failed` |
+| `IImageGenerator` | prompt → PNG bytes | Throws, so that scene is marked `Failed` |
+| `SceneImageService` | chapter ID → updated Chapter | Handles each scene separately, as below |
+
+**`SceneImageService`**
+- It loops over scenes that are not `Done`, one at a time, and saves after each one.
+- The work for one scene is its own method, which the part C queue worker will call. **[Later]**
+- If the client disconnects, it stops and leaves the current scene `Pending`. An HTTP timeout also throws a cancellation exception, but it must count as `Failed`, so check whether the request's own token was cancelled.
+- It logs the full error and stores a short, safe message, because provider responses should not reach clients.
+
+**`ISceneSplitter`**
+- It returns drafts, not EF entities, so splitters don't depend on the database model.
+- It is async so that an LLM splitter (#29) fits. **[Later]**
+- The part A version is rule-based. It groups neighbouring paragraphs into at most N scenes and **never drops text**. The current `RuleSplitGenerator` keeps only the first eight paragraphs, so its logic should be replaced.
+
+## 3. REST endpoints
+
+| Request | Does | Returns |
+| --- | --- | --- |
+| `POST /api/stories` (multipart: `title`, `file`, `chapterTitle?`) | **Uploads, splits, saves** | `201` + Story |
+| `POST /api/chapters/{id}/images` (no body) | **Generates images** for scenes that are not `Done` | `202` + Chapter |
+| `GET /api/stories/{id}` | Reads story and chapter summaries | `200` + Story |
+| `GET /api/chapters/{id}` | Reads chapter with scenes and images | `200` + Chapter |
+
+```json
+// Story
+{ "id": 1, "title": "…", "createdAt": "…",
+  "chapters": [{ "id": 4, "sequence": 1, "title": null,
+                 "sceneCounts": { "pending": 0, "done": 7, "failed": 1 } }] }
+
+// Chapter (scenes shortened to two)
+{ "id": 4, "storyId": 1, "sequence": 1, "title": null,
+  "sceneCounts": { "pending": 0, "done": 7, "failed": 1 },
+  "scenes": [
+    { "id": 31, "sequence": 1, "text": "…", "status": "done",
+      "imageUrl": "/uploads/1/4/31.png", "error": null },
+    { "id": 32, "sequence": 2, "text": "…", "status": "failed",
+      "imageUrl": null, "error": "Image generation failed." }] }
+```
+
+Errors use `ProblemDetails`:
+- `400` for a missing title, or a file that is empty, not `.txt` or not valid UTF-8
+- `413` for a file that is too large
+- `404` for an unknown ID
+
+**Why two POSTs**
+- Uploading is fast and either works or doesn't. Generating is slow, costs money and can partly fail.
+- If generation breaks, the story is already saved. Calling generate again skips finished scenes, so they are not paid for twice.
+- A later "review scenes" step fits between the two calls.
+
+**Why `202` already in part A [Later]:** clients learn one rule: read the scene statuses, and poll the chapter while any are pending. In part A the work is already finished when the response arrives. In part C the response comes back immediately, and the same client still works.
+
+**Why the story returns only summaries [Later]:** a whole book with every scene would be a huge response, and removing scenes from it later would break clients. The cost is that reading everything takes two GETs.
+
+## 4. Answers to the open questions
+
+1. **Data model:** `Story → Chapter → Scene`, with a string status on Scene and chapter progress calculated.
+2. **What goes to the generator:** in part A, the scene's raw text inside a fixed template. `IScenePromptBuilder` owns this step, and the result is saved in `ImagePrompt` so you can see what was sent. Part B replaces the builder with one that uses an LLM, characters and style.
+3. **Images:** files on disk, with a relative path in the database: `{storyId}/{chapterId}/{sceneId}.png`. Using IDs means reordering scenes never renames a file. The API builds `imageUrl` from the path, so storage can move later.
+4. **Services:** see section 2. Creation is all or nothing, and generation succeeds or fails per scene.
+5. **Endpoints:** the four in section 3.
+
+## 5. Strengths and weaknesses
+
+**Strengths**
+- The queue changes who calls the per-scene method, not the API or the main entities.
+- A failure or disconnect keeps finished images, and the same request resumes the work.
+- There is one model and one way in, with no old code to work around.
+
+**Weaknesses**
+- There is no UI until part D. Until then, trying the app means using an API client and opening image URLs by hand.
+- Without a `Generating` status, two simultaneous generate calls can pay for the same scene twice. I accept this for a single user until part C.
+- One user action takes two calls, and `202` is slightly misleading while the request still blocks.
+
+## 6. Least sure about
+
+**Sending raw text to the image generator in part A.** Novel text contains dialogue, thoughts and pronouns ("he turned away"), which make poor image prompts. Part A could work technically and still produce weak storyboards.
+
+I chose raw text because an LLM step adds a dependency, a cost and another way to fail. To test this cheaply, run 5-10 scenes from a real chapter as raw text and as hand-written descriptions, then compare the images. If raw text is clearly worse, move the LLM prompt builder into part A; only the `IScenePromptBuilder` implementation changes.
+
+---
+
+**If you adopt this,** three documents still describe the old constraint: the Razor Pages rule in `CLAUDE.md`, line 30 of the design review, and part D in the PRD ("Replace the Razor Pages").
 
 ## 5. Critique
 
