@@ -292,7 +292,91 @@ I chose raw text because an LLM step adds a dependency, a cost and another way t
 
 ## 5. Critique
 
-_Paste the devil's advocate output here._
+# Devil's advocate review: V1 part A data model
+
+## Owner proposal
+
+**1. Strongest objection.** Splitting is a repeatable action with no rule for the second time. "Generate scenes" splits and generates in one click, so clicking it again could duplicate the scenes, replace them, or do nothing. The proposal doesn't say which. A and B avoid this by splitting only once, at creation.
+
+**2. How it fails**
+1. The user clicks "generate scenes". Eight scenes are summarized and saved, and images start.
+2. The browser times out after image 4.
+3. The user clicks again, and the chapter is split and summarized again.
+4. If scenes are added, the chapter now has 16. If they are replaced, four paid images are lost.
+5. The scene being generated at the timeout may also stay "in process" forever, because nothing resets it.
+
+**3. Cost to change later.** Low now, high after part B. Once characters, places or user edits are attached to scenes, splitting again destroys that work.
+
+**4. What it gets right that the others miss.** It turns the text into a visual description before generating. The PRD asks for this, while A and B both send raw text and name that as their biggest doubt. The catch is that one failed summary stops the whole request, including the summaries already paid for.
+
+## Proposal A
+
+**1. Strongest objection.** One request uploads, splits and spends money, and there is no way to continue if it stops. This also conflicts with the PRD rule "no automatic full storyboard generation on upload", which A admits it postpones.
+
+**2. How it fails**
+1. The user uploads a chapter. The story and eight `Pending` scenes are saved.
+2. The connection drops during image 4, so the server stops, as designed.
+3. The client never received the story ID, and there is no list endpoint.
+4. Even with the ID, no endpoint can finish the remaining scenes.
+5. The user uploads again, creating a duplicate story and paying again for the first three images.
+
+**3. Cost to change later.** Low in the database, medium in the API. A generate endpoint is easy to add, but `POST /stories` would then stop returning finished images, which breaks its clients. Chapter order also relies on `Id`, so reordering chapters needs a new column.
+
+**4. What it gets right that the others miss.** It puts numbers on the risk: 8 scenes, 100 KB, and over 13 minutes in the worst case. The others leave the limits open, so their cost and waiting time are harder to judge.
+
+## Proposal B
+
+**1. Strongest objection.** It publishes a polling contract that part A doesn't fulfil. `202` tells clients to poll while scenes are `Pending`. But `Pending` can mean "not started", "being worked on" or "interrupted", and the client can't tell which.
+
+**2. How it fails**
+1. The client uploads a chapter, then calls generate.
+2. The connection drops during scene 4. The server stops, leaving scenes 4-8 `Pending`.
+3. The client follows the rule and polls the chapter.
+4. Nothing is running, so it polls forever.
+5. If it calls generate again while the first call is still running, both can pay for the same scene.
+
+**3. Cost to change later.** Low in the database, since `Generating` is just a new enum value. Medium in the API, because clients must learn a new rule. Generate also skips `Done` scenes, so redoing an image with a new style in part B needs a new endpoint or option.
+
+**4. What it gets right that the others miss.** One call safely resumes a whole chapter: it skips finished scenes and doesn't pay for them again. A has no retry, and the owner's "generate all" doesn't say what happens to finished scenes.
+
+## 5. Where all three agree
+
+All three use `Story → Chapter → Scene`, store images as files, generate inside the request, and save failures per scene. Most of this is safe and matches the stated scope.
+
+**The risky shared assumption is that a scene has exactly one current image.** All three store the image as part of the scene, with no history. The PRD says style changes must not silently alter existing images, and suggests recording which style version generated each image. Regenerating in part B would either overwrite the old image or lose track of it.
+
+This is not urgent, because a separate images table can be added later. The files and history overwritten before then can't be recovered.
+
+A smaller shared gap is a server crash mid-request. All three leave unfinished scenes behind, and none detects them automatically.
+
+## 6. The three most important decisions
+
+**Decision 1: Which user action splits, and which one spends money?**
+
+| Option | Gain | Price |
+|---|---|---|
+| Upload does everything (A) | One call, simplest client | Uploading always costs money; no pause for review |
+| Upload and split, then generate (B) | Scenes can be reviewed before paying | Two calls; stories can exist without images |
+| Upload, then split and generate (Owner) | Upload is fast, and spending is explicit | Needs a rule for splitting twice; no review before paying |
+
+**Decision 2: What text goes to the image model?**
+
+| Option | Gain | Price |
+|---|---|---|
+| Raw scene text (A, B) | No extra cost, dependency or failure point | Dialogue and pronouns may give poor images |
+| LLM visual description (Owner) | Closer to the PRD, probably better images | Extra cost, delay and failures; prompts need tuning |
+
+If you choose the LLM, also decide whether one failed description stops the chapter or only fails that scene. Stopping everything is simpler, while failing one scene keeps the work already paid for. A and B both suggest a cheap test: generate 5-10 real scenes both ways and compare.
+
+**Decision 3: What happens after a failure or interruption?**
+
+| Option | Gain | Price |
+|---|---|---|
+| No retry, upload again (A) | Nothing to build | Pays again and creates duplicate stories |
+| Resume the chapter (B) | One call, finished images are kept | Can't redo a finished image the user dislikes |
+| Generate one scene (Owner) | Precise control, including redoing an image | More calls; needs a rule for overwriting |
+
+This decision also defines your statuses. An "in process" status shows what is running but can get stuck after a crash. Without it, nothing gets stuck in that state, but interrupted work looks the same as work that never started.
 
 ## 6. Discussion notes
 
