@@ -27,7 +27,7 @@
 - File formats other than `.txt`.
 
 **Constraints**
-- REST API only. The Razor Pages keep working but get no new features.
+- REST API only. The V0.5 code is preserved in the v0.5 tag. The Razor Pages, StoryBoardService, current models and existing database can be changed or deleted. No backward compatibility or data migration.
 - ASP.NET Core (.NET 10), EF Core and SQLite.
 - Reuse the existing abstractions where they fit: `ISceneSplitter`, `IImageGenerator`.
 - Image generation may run inside the request in this step, because only one chapter is processed at a time. The queue comes in part C.
